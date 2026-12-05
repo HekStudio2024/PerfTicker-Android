@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -86,7 +87,9 @@ object UpdateChecker {
             }
 
             try {
-                val api = "https://api.github.com/repos/$owner/$repo/releases/latest"
+                // 注意：不能用 releases/latest —— 它按「创建时间」排序，补发的旧版本 tag 会被误当成最新。
+                // 这里拉最近若干条 release，自己按版本号取最大。
+                val api = "https://api.github.com/repos/$owner/$repo/releases?per_page=20"
                 val conn = (URL(api).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8000
@@ -102,7 +105,23 @@ object UpdateChecker {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
 
-                val json = JSONObject(text)
+                val arr = JSONArray(text)
+                var best: JSONObject? = null
+                var bestCode = -1
+                for (i in 0 until arr.length()) {
+                    val rel = arr.optJSONObject(i) ?: continue
+                    if (rel.optBoolean("draft", false)) continue
+                    val rc = parseVersionCode(rel.optString("tag_name", ""))
+                    if (rc > bestCode) {
+                        bestCode = rc
+                        best = rel
+                    }
+                }
+                if (best == null) {
+                    return@withContext Result.Failed("仓库还没有 Release")
+                }
+
+                val json = best
                 val tag = json.optString("tag_name", "")
                 val name = json.optString("name", tag)
                 val body = json.optString("body", "")
@@ -122,7 +141,7 @@ object UpdateChecker {
                     }
                 }
 
-                val remoteCode = parseVersionCode(tag)
+                val remoteCode = bestCode
                 prefs.edit()
                     .putLong("checkedAt", System.currentTimeMillis())
                     .putString("latestTag", tag)
@@ -130,6 +149,7 @@ object UpdateChecker {
                     .putString("latestBody", body)
                     .putString("latestUrl", htmlUrl)
                     .putString("latestApk", apkUrl)
+                    .putLong("latestCode", remoteCode.toLong())
                     .apply()
 
                 if (remoteCode > currentVersionCode) {

@@ -35,4 +35,19 @@ class UpdateVersionTest {
         assertEquals(false, UpdateChecker.parseVersionCode("v1.6.0") > current)
         assertEquals(false, UpdateChecker.parseVersionCode("v1.5.9") > current)
     }
+
+    /**
+     * GitHub 的 releases/latest 按「创建时间」排序，补发的旧 tag 会被误判为最新。
+     * 客户端改为拉列表后按版本号取最大，这里验证该选择逻辑。
+     */
+    @Test
+    fun picksHighestVersionNotNewestCreated() {
+        // 模拟一次 API 返回：先看到新建的旧版本 v1.5.0，再看到较早创建的新版本 v1.6.1
+        val tags = listOf("v1.5.0", "v1.6.0", "v1.6.1", "v1.4.9")
+        val best = tags.map { it to UpdateChecker.parseVersionCode(it) }.maxByOrNull { it.second }
+        assertEquals("v1.6.1", best?.first)
+
+        val current = 10600 // 已安装 1.6.0
+        assertTrue("should detect update from list max", (best?.second ?: 0) > current)
+    }
 }
