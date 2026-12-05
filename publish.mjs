@@ -13,7 +13,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const OWNER = 'XiaoXi2027';
+const OWNER = process.env.PT_OWNER || 'HekStudio2024';
 const REPO = 'PerfTicker-Android';
 const TAG = 'v1.6.0';
 const VERSION = '1.6.0';
@@ -83,13 +83,23 @@ try {
   exists = false;
 }
 if (!exists) {
-  await api('POST', 'https://api.github.com/user/repos', {
-    name: REPO,
-    description: '性能行情终端 · 把系统性能做成股票行情终端的 Android 应用',
-    private: false,
-    has_issues: true,
-    has_wiki: false,
-  });
+  try {
+    await api('POST', 'https://api.github.com/user/repos', {
+      name: REPO,
+      description: '性能行情终端 · 把系统性能做成股票行情终端的 Android 应用',
+      private: false,
+      has_issues: true,
+      has_wiki: false,
+    });
+  } catch (e) {
+    if (String(e.message).includes('403')) {
+      console.error('  创建仓库失败：Token 缺少「Administration: Read and write」权限。');
+      console.error('  去 GitHub → Settings → Developer settings → Fine-grained tokens');
+      console.error('  → 编辑该 Token → Repository permissions → Administration 改为 Read and write。');
+      process.exit(1);
+    }
+    throw e;
+  }
   console.log('  仓库创建成功');
   await new Promise((r) => setTimeout(r, 3000));
 }

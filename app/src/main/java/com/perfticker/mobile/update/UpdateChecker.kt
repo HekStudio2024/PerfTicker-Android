@@ -23,7 +23,7 @@ import java.net.URL
 object UpdateChecker {
 
     /** GitHub 仓库坐标，改仓库时只需改这两行。 */
-    const val OWNER = "XiaoXi2027"
+    const val OWNER = "HekStudio2024"
     const val REPO = "PerfTicker-Android"
 
     private const val TAG = "PerfTickerUpdate"
