@@ -1,0 +1,156 @@
+package com.perfticker.mobile.update
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * GitHub Releases 更新检查。
+ *
+ * 每次启动/手动点击时请求 GitHub Releases API，比较 tag 里的版本号与当前 versionCode：
+ *  - 仓库有新 release 且版本更高 → 提示用户
+ *  - 同时取 release 里的 apk 资源，用户确认后下载安装
+ *
+ * 无需任何 token（公开仓库），但未登录的 API 限流 60 次/小时，因此做了本地缓存（6 小时）。
+ */
+object UpdateChecker {
+
+    /** GitHub 仓库坐标，改仓库时只需改这两行。 */
+    const val OWNER = "XiaoXi2027"
+    const val REPO = "PerfTicker-Android"
+
+    private const val TAG = "PerfTickerUpdate"
+    private const val CACHE_MS = 6 * 60 * 60 * 1000L
+
+    data class ReleaseInfo(
+        val tagName: String,
+        val name: String,
+        val body: String,
+        val htmlUrl: String,
+        val apkUrl: String?,
+        val publishedAt: String,
+        val versionCode: Int
+    )
+
+    sealed class Result {
+        data class Available(val info: ReleaseInfo) : Result()
+        object UpToDate : Result()
+        data class Failed(val message: String) : Result()
+    }
+
+    /** 从 tag 名解析版本号，支持 v1.6.0 / 1.6.0 / v1.6 等形式 → 转换成 versionCode。 */
+    fun parseVersionCode(tag: String): Int {
+        val cleaned = tag.trim().removePrefix("v").removePrefix("V")
+        val parts = cleaned.split('.', '-').mapNotNull { it.toIntOrNull() }
+        if (parts.isEmpty()) return 0
+        val major = parts.getOrElse(0) { 0 }
+        val minor = parts.getOrElse(1) { 0 }
+        val patch = parts.getOrElse(2) { 0 }
+        return major * 10000 + minor * 100 + patch
+    }
+
+    /**
+     * 检查更新。
+     * @param force true 时忽略缓存
+     */
+    suspend fun check(context: Context, owner: String, repo: String, currentVersionCode: Int, force: Boolean = false): Result =
+        withContext(Dispatchers.IO) {
+            val prefs = context.getSharedPreferences("perfticker_update", Context.MODE_PRIVATE)
+            val cachedAt = prefs.getLong("checkedAt", 0L)
+            if (!force && System.currentTimeMillis() - cachedAt < CACHE_MS) {
+                val cachedTag = prefs.getString("latestTag", null)
+                if (cachedTag != null) {
+                    val code = parseVersionCode(cachedTag)
+                    if (code > currentVersionCode) {
+                        return@withContext Result.Available(
+                            ReleaseInfo(
+                                tagName = cachedTag,
+                                name = prefs.getString("latestName", "") ?: "",
+                                body = prefs.getString("latestBody", "") ?: "",
+                                htmlUrl = prefs.getString("latestUrl", "") ?: "",
+                                apkUrl = prefs.getString("latestApk", null),
+                                publishedAt = "",
+                                versionCode = code
+                            )
+                        )
+                    }
+                    return@withContext Result.UpToDate
+                }
+            }
+
+            try {
+                val api = "https://api.github.com/repos/$owner/$repo/releases/latest"
+                val conn = (URL(api).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "PerfTicker-Android")
+                }
+                val code = conn.responseCode
+                if (code != 200) {
+                    conn.disconnect()
+                    return@withContext Result.Failed("GitHub 返回 $code")
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+
+                val json = JSONObject(text)
+                val tag = json.optString("tag_name", "")
+                val name = json.optString("name", tag)
+                val body = json.optString("body", "")
+                val htmlUrl = json.optString("html_url", "")
+                val published = json.optString("published_at", "")
+
+                var apkUrl: String? = null
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val a = assets.getJSONObject(i)
+                        val n = a.optString("name", "")
+                        if (n.endsWith(".apk", ignoreCase = true)) {
+                            apkUrl = a.optString("browser_download_url", null)
+                            break
+                        }
+                    }
+                }
+
+                val remoteCode = parseVersionCode(tag)
+                prefs.edit()
+                    .putLong("checkedAt", System.currentTimeMillis())
+                    .putString("latestTag", tag)
+                    .putString("latestName", name)
+                    .putString("latestBody", body)
+                    .putString("latestUrl", htmlUrl)
+                    .putString("latestApk", apkUrl)
+                    .apply()
+
+                if (remoteCode > currentVersionCode) {
+                    Result.Available(ReleaseInfo(tag, name, body, htmlUrl, apkUrl, published, remoteCode))
+                } else {
+                    Result.UpToDate
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "check update failed", e)
+                Result.Failed(e.message ?: "网络错误")
+            }
+        }
+
+    /** 打开浏览器（用于下载 APK 或查看 release 页面）。 */
+    fun openUrl(context: Context, url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (e: Exception) {
+            Log.w(TAG, "open url failed", e)
+        }
+    }
+}

@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# 构建产物
+*.apk
+*.aab
+app/build/
+
+# 本地缓存
+.kotlin/
+captures/
+
+# 签名文件（含私钥，不入库；release 构建需要本地自备）
+perfticker.keystore
