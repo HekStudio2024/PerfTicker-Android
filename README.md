@@ -2,6 +2,9 @@
 
 把桌面版 `PerfTicker.exe` 的「以股票行情终端呈现系统性能」这一核心玩法搬到 Android 上。
 
+**仓库**：https://github.com/HekStudio2024/PerfTicker-Android
+**下载**：https://github.com/HekStudio2024/PerfTicker-Android/releases/latest
+
 ## 版本 1.6.0 更新
 
 ### 修复：网络上下行读不到
@@ -44,7 +47,10 @@ Android 14+ 在非 root 设备上会拒绝对 `/proc/net/dev` 的读取。现在
 - 有新版本时弹窗展示版本号、更新日志，可直接跳转下载 APK
 - 版本比较按 `major*10000 + minor*100 + patch` 编码，与 `versionCode` 严格对齐
 
-> 仓库坐标在 `data/update/UpdateChecker.kt` 的 `OWNER` / `REPO` 两个常量，换仓库只改这两行。
+> 仓库坐标在 `update/UpdateChecker.kt` 的 `OWNER` / `REPO` 两个常量，换仓库只改这两行。
+>
+> 实现细节：拉取最近 20 条 release 后**按版本号取最大**，而不是用 `releases/latest`
+> —— 后者按创建时间排序，补发的旧 tag 会被误判为最新。
 
 ### 新增：采样通道诊断
 
