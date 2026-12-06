@@ -5,7 +5,7 @@
 **仓库**：https://github.com/HekStudio2024/PerfTicker-Android
 **下载**：https://github.com/HekStudio2024/PerfTicker-Android/releases/latest
 
-## 版本 1.6.1beta 更新
+## 版本 1.7.0 更新
 
 ### 新增：内置背景音乐
 - 内置曲目 `title.mp3`（128kbps / 48kHz，约 5 分 25 秒），打包在 `assets/bgm/` 下
@@ -20,7 +20,19 @@
 
 ### 修复：预发布版本号解析
 `1.6.1beta`、`1.6.1-beta.2`、`1.6.1rc1` 这类带后缀的 tag 之前会解析错误（`1beta` 转数字失败导致 patch 被吞成 0），
-现在改用正则只取前三段纯数字，beta 版可被正常检测到。
+现在改用正则只取前三段纯数字。
+
+### 发布流程说明
+Release 说明**必须用 Node 脚本发布**（`release.mjs`），不要用 PowerShell 的 `Invoke-RestMethod`：
+PowerShell 会把中文按本地代码页（GBK）编码，导致 GitHub 上的中文全部变成 `???`。
+
+```powershell
+$env:GH_TOKEN = "ghp_xxx"
+$env:PT_NOTES_FILE = "$PWD\release-notes.md"   # UTF-8 的发布说明
+node --use-system-ca release.mjs 1.7.0 10700
+```
+
+（`--use-system-ca` 是代理/自签证书环境必需的）
 
 ---
 
@@ -87,11 +99,11 @@ Android 14+ 在非 root 设备上会拒绝对 `/proc/net/dev` 的读取。现在
 ## 安装
 
 ```
-adb install -r PerfTicker-Android-1.6.1beta.apk
+adb install -r PerfTicker-Android-1.7.0.apk
 ```
 
 - 包名：`com.perfticker.mobile`
-- 版本：1.6.1beta（versionCode 10601）
+- 版本：1.7.0（versionCode 10700）
 - minSdk 24（Android 7.0） / targetSdk 36
 - 签名：`perfticker.keystore`（别名/口令均为 `perfticker`，可用环境变量 `PT_STORE_PASS` / `PT_KEY_ALIAS` / `PT_KEY_PASS` 覆盖）
 
