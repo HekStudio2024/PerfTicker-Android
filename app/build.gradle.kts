@@ -27,8 +27,8 @@ android {
         minSdk = 24
         targetSdk = 36
         // versionCode 按 major*10000 + minor*100 + patch 编码，与 UpdateChecker.parseVersionCode 保持一致
-        versionCode = 10600
-        versionName = "1.6.0"
+        versionCode = 10601
+        versionName = "1.6.1beta"
         resourceConfigurations += listOf("zh", "en")
     }
 

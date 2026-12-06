@@ -46,14 +46,20 @@ object UpdateChecker {
         data class Failed(val message: String) : Result()
     }
 
-    /** 从 tag 名解析版本号，支持 v1.6.0 / 1.6.0 / v1.6 等形式 → 转换成 versionCode。 */
+    /**
+     * 从 tag 名解析版本号 → versionCode（major*10000 + minor*100 + patch）。
+     *
+     * 支持形式：`v1.6.0`、`1.6.0`、`v1.6`、`0.9.1beta`、`0.9.1-beta`、`0.9.1-beta.2`。
+     * 预发布后缀不影响版本高低判断（beta 与正式版同号视为同版本），
+     * 因为客户端只关心「有没有新版本可装」。
+     */
     fun parseVersionCode(tag: String): Int {
         val cleaned = tag.trim().removePrefix("v").removePrefix("V")
-        val parts = cleaned.split('.', '-').mapNotNull { it.toIntOrNull() }
-        if (parts.isEmpty()) return 0
-        val major = parts.getOrElse(0) { 0 }
-        val minor = parts.getOrElse(1) { 0 }
-        val patch = parts.getOrElse(2) { 0 }
+        // 用正则取前三段纯数字，忽略 alpha / beta / rc 等后缀
+        val match = Regex("^(\\d+)(?:\\.(\\d+))?(?:\\.(\\d+))?").find(cleaned) ?: return 0
+        val major = match.groupValues.getOrNull(1)?.toIntOrNull() ?: 0
+        val minor = match.groupValues.getOrNull(2)?.toIntOrNull() ?: 0
+        val patch = match.groupValues.getOrNull(3)?.toIntOrNull() ?: 0
         return major * 10000 + minor * 100 + patch
     }
 

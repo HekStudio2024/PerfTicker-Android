@@ -173,6 +173,11 @@ class ScreenshotTest {
                     coreCount = 8,
                     showEconomy = true,
                     onShowEconomy = {},
+                    bgmEnabled = true,
+                    bgmTrackId = "title",
+                    bgmTracks = com.perfticker.mobile.audio.BgmPlayer.TRACKS,
+                    onBgmEnabled = {},
+                    onBgmTrack = {},
                     diagnostics = listOf(
                         "/proc/net/dev" to "denied",
                         "/proc/diskstats" to "denied",

@@ -42,6 +42,11 @@ fun SettingsDialog(
     coreCount: Int,
     showEconomy: Boolean,
     onShowEconomy: (Boolean) -> Unit,
+    bgmEnabled: Boolean,
+    bgmTrackId: String,
+    bgmTracks: List<com.perfticker.mobile.audio.BgmPlayer.Track>,
+    onBgmEnabled: (Boolean) -> Unit,
+    onBgmTrack: (String) -> Unit,
     diagnostics: List<Pair<String, String>>,
     onTheme: (Int) -> Unit,
     onTick: (Long) -> Unit,
@@ -125,37 +130,84 @@ fun SettingsDialog(
             Spacer(Modifier.height(14.dp))
             SettingLabel("显示", colors)
             Spacer(Modifier.height(5.dp))
-            Row(
-                Modifier.fillMaxWidth().clickableNoRipple { onShowEconomy(!showEconomy) },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 开关
-                Box(
-                    Modifier
-                        .width(34.dp)
-                        .height(18.dp)
-                        .background_rounded(
-                            if (showEconomy) colors.gold else colors.panelAlt,
-                            RoundedCornerShape(9.dp)
-                        )
-                        .border1(if (showEconomy) colors.gold else colors.border, RoundedCornerShape(9.dp)),
-                    contentAlignment = if (showEconomy) Alignment.CenterEnd else Alignment.CenterStart
-                ) {
-                    Box(
+            ToggleRow(
+                colors = colors,
+                checked = showEconomy,
+                title = "营收中心",
+                subtitle = "在底部显示营收数字与负载进度条",
+                onToggle = { onShowEconomy(!showEconomy) }
+            )
+
+            Spacer(Modifier.height(14.dp))
+            SettingLabel("背景音乐", colors)
+            Spacer(Modifier.height(5.dp))
+            ToggleRow(
+                colors = colors,
+                checked = bgmEnabled,
+                title = "播放背景音乐",
+                subtitle = "内置曲目循环播放；切到后台自动暂停",
+                onToggle = { onBgmEnabled(!bgmEnabled) }
+            )
+            Spacer(Modifier.height(6.dp))
+            Column {
+                bgmTracks.forEach { t ->
+                    val sel = t.id == bgmTrackId
+                    val selectable = bgmTracks.size > 1
+                    Row(
                         Modifier
-                            .padding(horizontal = 2.dp)
-                            .size(14.dp)
-                            .background_rounded(if (showEconomy) colors.bg else colors.textFaint, RoundedCornerShape(7.dp))
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text("营收中心", color = colors.text, fontSize = 10.sp)
-                    Text(
-                        "在底部显示营收数字与负载进度条",
-                        color = colors.textFaint,
-                        fontSize = 8.sp
-                    )
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .background_rounded(
+                                if (sel) colors.gold.copy(alpha = 0.12f) else Color.Transparent,
+                                RoundedCornerShape(3.dp)
+                            )
+                            .border1(if (sel) colors.gold.copy(alpha = 0.6f) else colors.border, RoundedCornerShape(3.dp))
+                            .then(if (selectable) Modifier.clickableNoRipple { onBgmTrack(t.id) } else Modifier)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (selectable) {
+                            Box(
+                                Modifier
+                                    .size(10.dp)
+                                    .border1(if (sel) colors.gold else colors.textFaint, RoundedCornerShape(5.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (sel) {
+                                    Box(Modifier.size(5.dp).background_rounded(colors.gold, RoundedCornerShape(3.dp)))
+                                }
+                            }
+                        } else {
+                            // 单曲时用一个音符图标占位
+                            Box(
+                                Modifier
+                                    .size(12.dp)
+                                    .background_rounded(colors.gold.copy(alpha = 0.18f), RoundedCornerShape(2.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("♪", color = colors.gold, fontSize = 7.sp)
+                            }
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                t.title,
+                                color = if (sel) colors.text else colors.textDim,
+                                fontSize = 10.sp,
+                                fontFamily = Mono
+                            )
+                            val sub = listOfNotNull(
+                                t.artist.takeIf { it.isNotBlank() },
+                                t.durationHint.takeIf { it.isNotBlank() }
+                            ).joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(sub, color = colors.textFaint, fontSize = 7.5.sp)
+                            }
+                        }
+                        if (bgmEnabled && sel) {
+                            Text("播放中", color = colors.gold, fontSize = 7.5.sp)
+                        }
+                    }
                 }
             }
 
@@ -247,6 +299,45 @@ fun SettingsDialog(
 @Composable
 private fun SettingLabel(text: String, colors: TerminalColors) {
     Text(text, color = colors.textDim, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+}
+
+/** 带说明文字的一行开关。 */
+@Composable
+private fun ToggleRow(
+    colors: TerminalColors,
+    checked: Boolean,
+    title: String,
+    subtitle: String,
+    onToggle: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clickableNoRipple(onToggle),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .width(34.dp)
+                .height(18.dp)
+                .background_rounded(
+                    if (checked) colors.gold else colors.panelAlt,
+                    RoundedCornerShape(9.dp)
+                )
+                .border1(if (checked) colors.gold else colors.border, RoundedCornerShape(9.dp)),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                Modifier
+                    .padding(horizontal = 2.dp)
+                    .size(14.dp)
+                    .background_rounded(if (checked) colors.bg else colors.textFaint, RoundedCornerShape(7.dp))
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(title, color = colors.text, fontSize = 10.sp)
+            Text(subtitle, color = colors.textFaint, fontSize = 8.sp)
+        }
+    }
 }
 
 @Composable

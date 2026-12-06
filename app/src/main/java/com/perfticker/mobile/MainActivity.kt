@@ -19,6 +19,18 @@ import com.perfticker.mobile.ui.TerminalScreen
 import com.perfticker.mobile.ui.TerminalViewModel
 
 class MainActivity : ComponentActivity() {
+    private var vmRef: TerminalViewModel? = null
+
+    override fun onStart() {
+        super.onStart()
+        vmRef?.onBgmResume()
+    }
+
+    override fun onStop() {
+        vmRef?.onBgmPause()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // 终端风格：系统栏一律深色 + 浅色图标
         enableEdgeToEdge(
@@ -28,6 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val vm: TerminalViewModel = viewModel()
+            vmRef = vm
             var themeMode by remember { mutableIntStateOf(vm.loadPrefs()) }
             Box(Modifier.fillMaxSize().systemBarsPadding()) {
                 TerminalScreen(

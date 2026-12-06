@@ -36,6 +36,8 @@ data class TerminalUiState(
     val selectedCode: String = "000001",
     val paused: Boolean = false,
     val showEconomy: Boolean = true,
+    val bgmEnabled: Boolean = false,
+    val bgmTrackId: String = "title",
     val procs: List<ProcRow> = emptyList(),
     val procQuery: String = "",
     val frame: Long = 0L,
@@ -48,6 +50,25 @@ class TerminalViewModel(app: Application) : AndroidViewModel(app) {
     private val sys = SysSampler(app)
     private val proc = ProcSampler(app)
     val engine = MarketEngine(Runtime.getRuntime().availableProcessors())
+    private val bgm = com.perfticker.mobile.audio.BgmPlayer(app)
+
+    fun bgmTracks(): List<com.perfticker.mobile.audio.BgmPlayer.Track> = bgm.tracks()
+
+    fun setBgmEnabled(on: Boolean) {
+        prefs.edit().putBoolean("bgmEnabled", on).apply()
+        _state.value = _state.value.copy(bgmEnabled = on)
+        bgm.apply(on, _state.value.bgmTrackId)
+    }
+
+    fun setBgmTrack(id: String) {
+        prefs.edit().putString("bgmTrack", id).apply()
+        _state.value = _state.value.copy(bgmTrackId = id)
+        bgm.apply(_state.value.bgmEnabled, id)
+    }
+
+    /** 界面可见性变化时调用，保证切到后台时不放音乐。 */
+    fun onBgmPause() = bgm.onPause()
+    fun onBgmResume() = bgm.onResume()
 
     private val _state = MutableStateFlow(TerminalUiState(period = Period.P1S))
     val state: StateFlow<TerminalUiState> = _state.asStateFlow()
@@ -236,7 +257,16 @@ class TerminalViewModel(app: Application) : AndroidViewModel(app) {
         val theme = prefs.getInt("theme", 0)
         val tick = prefs.getLong("tick", 1000L)
         val showEconomy = prefs.getBoolean("showEconomy", true)
-        _state.value = _state.value.copy(tickMs = tick, showEconomy = showEconomy)
+        val bgmEnabled = prefs.getBoolean("bgmEnabled", false)
+        val bgmTrack = prefs.getString("bgmTrack", "title") ?: "title"
+        _state.value = _state.value.copy(
+            tickMs = tick,
+            showEconomy = showEconomy,
+            bgmEnabled = bgmEnabled,
+            bgmTrackId = bgmTrack
+        )
+        // 恢复上次的音乐设置（默认关闭，不打扰用户）
+        if (bgmEnabled) bgm.apply(true, bgmTrack)
         return theme
     }
 
@@ -245,6 +275,7 @@ class TerminalViewModel(app: Application) : AndroidViewModel(app) {
             getApplication<Application>().unregisterReceiver(batteryReceiver)
         } catch (_: Exception) {
         }
+        bgm.release()
         samplingJob?.cancel()
         super.onCleared()
     }

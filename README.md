@@ -5,6 +5,25 @@
 **仓库**：https://github.com/HekStudio2024/PerfTicker-Android
 **下载**：https://github.com/HekStudio2024/PerfTicker-Android/releases/latest
 
+## 版本 1.6.1beta 更新
+
+### 新增：内置背景音乐
+- 内置曲目 `title.mp3`（128kbps / 48kHz，约 5 分 25 秒），打包在 `assets/bgm/` 下
+- 设置 → **背景音乐** → 播放开关，**默认关闭**（不打扰）
+- 曲目列表可选（多曲时单选；单曲时显示曲名、来源与时长）
+- 播放特性：
+  - 循环播放，音量固定在 35%（背景级，不盖过系统提示音）
+  - 切到后台自动暂停，回到前台自动续播
+  - 懒加载：只有开启时才初始化播放器，不拖慢启动
+  - 任何播放异常都静默降级，绝不影响主功能
+- 新增音乐：把文件放进 `app/src/main/assets/bgm/`，再在 `BgmPlayer.TRACKS` 里登记一行即可
+
+### 修复：预发布版本号解析
+`1.6.1beta`、`1.6.1-beta.2`、`1.6.1rc1` 这类带后缀的 tag 之前会解析错误（`1beta` 转数字失败导致 patch 被吞成 0），
+现在改用正则只取前三段纯数字，beta 版可被正常检测到。
+
+---
+
 ## 版本 1.6.0 更新
 
 ### 修复：网络上下行读不到
@@ -68,11 +87,11 @@ Android 14+ 在非 root 设备上会拒绝对 `/proc/net/dev` 的读取。现在
 ## 安装
 
 ```
-adb install -r PerfTicker-Android-1.6.0.apk
+adb install -r PerfTicker-Android-1.6.1beta.apk
 ```
 
 - 包名：`com.perfticker.mobile`
-- 版本：1.6.0（versionCode 10600）
+- 版本：1.6.1beta（versionCode 10601）
 - minSdk 24（Android 7.0） / targetSdk 36
 - 签名：`perfticker.keystore`（别名/口令均为 `perfticker`，可用环境变量 `PT_STORE_PASS` / `PT_KEY_ALIAS` / `PT_KEY_PASS` 覆盖）
 
